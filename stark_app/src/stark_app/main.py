@@ -27,8 +27,7 @@ async def status():
     return result
 @app.get('/api/documents')
 async def documents():
-    try:return await asyncio.to_thread(orch.graph.documents)
-    except Exception as exc:raise HTTPException(503,str(exc))
+    return orch.docs.list()
 @app.post('/api/chat')
 async def chat(q:Query):return await orch.answer(q)
 @app.post('/api/upload')
@@ -46,7 +45,11 @@ async def upload(file:UploadFile=File(...)):
         if path.read_bytes()[:5]!=b'%PDF-':raise HTTPException(400,'Not a PDF')
     except Exception:
         path.unlink(missing_ok=True);raise
-    return {'upload_id':document_id,'filename':file.filename,'bytes':size,'message':'Uploaded locally. Run ingestion to add propositions to Neo4j.'}
+    labels=cfg.data_dir/'uploads.json'
+    names=json.loads(labels.read_text()) if labels.exists() else {}
+    names[document_id]=file.filename
+    labels.write_text(json.dumps(names))
+    return {'upload_id':document_id,'filename':file.filename,'bytes':size,'message':'Uploaded and ready for direct PDF chat. Ingestion is optional.'}
 class IngestRequest(BaseModel):
     upload_id:str
     max_clauses:int|None=3
