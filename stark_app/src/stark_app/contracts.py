@@ -8,6 +8,7 @@ class Query(BaseModel):
     document_id: str|None = None
     provider: Literal['gemini','ollama']|None = None
     mode: Literal['hybrid','symbolic']|None = None
+    previous_operators: list[dict[str,Any]] = Field(default_factory=list,max_length=500)
     history: list[Message] = Field(default_factory=list,max_length=30)
 class Answer(BaseModel):
     answer: str

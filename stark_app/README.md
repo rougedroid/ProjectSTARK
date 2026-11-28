@@ -1,19 +1,7 @@
-# STARK PDF-first app (v0.2)
+# STARK 0.3 — PDF-first AI analysis
+Install with `python -m pip install -e .` from this directory. Run from your existing ProjectSTARK working directory to preserve `.env` and `stark_data`, or set `STARK_DATA_DIR` to the existing absolute path. Set `GEMINI_API_KEY` and `GEMINI_MODEL` to a PDF-capable model available to your account. Start `python -m uvicorn stark_app.main:app --host 127.0.0.1 --port 8000`. Restart after configuration changes. Upload/select a PDF and ask a question.
 
-Install from this directory (from your existing ProjectSTARK virtual environment):
+Each question makes two Gemini calls with the original PDF: direct answer, then JSON evidence/operator mapping. Operator generation retries once if malformed or unsuccessful. Answer survives operator failure. No Neo4j or Ollama required for chat; optional ingestion endpoint retained. Operators are illustrative AI-generated explanations, not actual symbolic execution or verified quotations. The UI labels them accordingly. Prompts live in `src/stark_app/prompts.py`. Existing API fields `answer` and `reasoning_steps` retained. Each step includes operator, clause, page, outcome, source. Inline upload limit 14 MiB; larger PDFs require a separate Files API implementation. Both calls send the document to Google; use only documents authorized for external processing. Model access, quota, and network availability remain external dependencies. Chat history is browser-session only. Local development server, not an authenticated production deployment.
 
-```bash
-pip install -e .
-# Also install your existing neo_reasoning and legal_graph_ingest packages if you want optional graph diagnostics/ingestion.
-cp .env.example .env
-# Fill in GEMINI_API_KEY and a model returned by the Google models API.
-python -m uvicorn stark_app.main:app --host 127.0.0.1 --port 8000
-```
-
-Open http://127.0.0.1:8000, upload a PDF, choose **PDF only (fast)** and ask questions. Ingestion and Neo4j are NOT required for PDF chat. In **PDF + symbolic diagnostics** mode, the graph/reasoner are invoked separately and failures cannot override the Gemini answer.
-
-The primary Gemini request includes the original PDF as `inline_data` with MIME type `application/pdf`, plus question and last 16 messages. PDFs are resent each turn, which consumes API tokens. Google API inline request size limits apply; the UI currently accepts files up to 30MB, but some PDFs will exceed Gemini inline limits and need the Files API (not implemented). For Ollama, the app sends extracted text capped by `STARK_MAX_CONTEXT_CHARS`, not native PDF.
-
-`GET /api/documents` lists local uploads, `POST /api/upload` returns `upload_id`, `POST /api/chat` accepts `document_id`, `question`, `provider`, `mode`, `history`. `mode=symbolic` is the legacy value for PDF-only answers; `mode=hybrid` adds optional symbolic diagnostics. PDF chat does not require graph ingestion.
-
-This build is not live-tested against Gemini or your Neo4j instance. Do not put secrets in browser code or commit `.env`.
+## Cumulative operator graph (0.4)
+The browser keeps a separate graph and chat history per selected PDF for the current page session. Follow-up requests include up to 500 previous operator records; Gemini returns only new evidence mappings with dependency IDs. The server assigns stable IDs and removes unknown or forward references. Nodes are collapsed; click a node to inspect its clause, page, outcome and dependencies. Arrows represent AI-proposed evidence dependencies, not actual symbolic execution or private reasoning. Independent nodes have no arrows. Refreshing the page resets chat and graph history. The PDF-first answer path is unchanged.

@@ -40,7 +40,7 @@ async def upload(file:UploadFile=File(...)):
         with path.open('wb') as out:
             while chunk:=await file.read(1024*1024):
                 size+=len(chunk)
-                if size>30*1024*1024:raise HTTPException(413,'PDF exceeds 30 MB')
+                if size>14*1024*1024:raise HTTPException(413,'PDF exceeds 14 MiB inline limit')
                 out.write(chunk)
         if path.read_bytes()[:5]!=b'%PDF-':raise HTTPException(400,'Not a PDF')
     except Exception:
