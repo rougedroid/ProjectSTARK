@@ -1,6 +1,6 @@
 // Dependency graph: only explicit validated edges, no inferred chronological links.
 function renderOperatorGraph(steps, host, meta) {
- host.replaceChildren(); meta.textContent=`${steps.length} Operators Executed`;
+ host.replaceChildren(); meta.textContent=`${steps.length} Operators executed`;
  if(!steps.length){host.textContent='No operator analysis available';return;}
  const levels=new Map(), columns=[];
  for(const s of steps){const deps=(s.depends_on||[]).filter(d=>levels.has(d));const level=deps.length?Math.max(...deps.map(d=>levels.get(d)))+1:0;levels.set(s.id,level);(columns[level]??=[]).push(s);}
