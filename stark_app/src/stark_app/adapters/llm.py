@@ -35,14 +35,17 @@ class Provider:
                 if r.is_error:raise LLMError(f'Ollama HTTP {r.status_code}: {r.text[:1000]}')
                 return r.json()['message']['content']
         raise LLMError('Unknown provider: '+provider)
-    async def generate(self,system:str,user:str,provider:str)->str:
-        # Used only for optional symbolic goal parsing.
+    async def generate(self,system:str,user:str,provider:str,json_mode:bool=False)->str:
+        # Used for symbolic goal parsing.
         async with httpx.AsyncClient(timeout=90) as client:
             if provider=='gemini':
                 if not self.cfg.gemini_key:raise LLMError('GEMINI_API_KEY missing')
-                r=await client.post(f'https://generativelanguage.googleapis.com/v1beta/models/{self.cfg.gemini_model}:generateContent',headers={'x-goog-api-key':self.cfg.gemini_key},json={'systemInstruction':{'parts':[{'text':system}]},'contents':[{'parts':[{'text':user}]}]})
+                gen_cfg={'temperature':0.1,'maxOutputTokens':1024}
+                if json_mode:gen_cfg['responseMimeType']='application/json'
+                url=f'https://generativelanguage.googleapis.com/v1beta/models/{self.cfg.gemini_model.removeprefix("models/")}:generateContent'
+                r=await client.post(url,headers={'x-goog-api-key':self.cfg.gemini_key},json={'systemInstruction':{'parts':[{'text':system}]},'contents':[{'parts':[{'text':user}]}],'generationConfig':gen_cfg})
                 if r.is_error:raise LLMError(f'Gemini HTTP {r.status_code}: {r.text[:1000]}')
-                return ''.join(p.get('text','') for c in r.json().get('candidates',[]) for p in c.get('content',{}).get('parts',[]))
+                return ''.join(p.get('text','') for c in r.json().get('candidates',[]) for p in c.get('content',{}).get('parts',[]) if not p.get('thought'))
             r=await client.post(self.cfg.ollama_url.rstrip('/')+'/api/chat',json={'model':self.cfg.ollama_model,'stream':False,'messages':[{'role':'system','content':system},{'role':'user','content':user}]})
             if r.is_error:raise LLMError(f'Ollama HTTP {r.status_code}: {r.text[:1000]}')
             return r.json()['message']['content']
